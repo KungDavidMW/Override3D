@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OVERRIDE 3D — D1 Fortune</title>
+<!-- CheerpJ：在浏览器里运行 Java 的工具（个人项目免费） -->
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f17; color: #e8ecf0; overflow: hidden;
+               font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #game { position: fixed; inset: 0; }
+  #cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           gap: 16px; text-align: center; padding: 24px; background: radial-gradient(ellipse at center, #1c2340 0%, #0b0f17 70%); }
+  #cover h1 { margin: 0; font-size: clamp(32px, 7vw, 64px); letter-spacing: 3px; font-style: italic; }
+  #cover h1 span { background: linear-gradient(90deg, #20d2e6, #ff5ac0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #cover p { margin: 0; max-width: 560px; color: #9aa4b2; line-height: 1.6; font-size: 15px; }
+  #play { font-size: 22px; padding: 14px 48px; border: 0; border-radius: 10px; background: #20c0d0; color: #08222a;
+          font-weight: 800; cursor: pointer; letter-spacing: 2px; }
+  #play:disabled { opacity: .5; cursor: wait; }
+  #status { color: #9aa4b2; font-size: 14px; min-height: 20px; max-width: 600px; }
+  #credit { position: fixed; bottom: 14px; color: #6a7484; font-size: 12px; letter-spacing: 2px; }
+  #fs { position: fixed; top: 10px; right: 10px; z-index: 10; display: none; padding: 6px 12px; border: 0; border-radius: 6px;
+        background: rgba(0,0,0,.55); color: #fff; font-size: 13px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<button id="fs" title="全屏 / Fullscreen">⛶ 全屏</button>
+<div id="cover">
+  <h1>OVERRIDE <span>3D</span></h1>
+  <p>第一次加载需要下载游戏，可能要等 20 秒到 1 分钟。<br>
+     进入游戏后先用鼠标点一下画面，键盘才能控制。联机模式只能在电脑版里玩。</p>
+  <button id="play">▶ PLAY</button>
+  <div id="status"></div>
+  <div id="credit">A D1 FORTUNE GAME</div>
+</div>
+<script type="module">
+  const btn = document.getElementById("play"), status = document.getElementById("status");
+  const cover = document.getElementById("cover"), fs = document.getElementById("fs"), game = document.getElementById("game");
+  const dir = location.pathname.replace(/[^/]*$/, "");           // 网页所在的文件夹
+  const jars = ["Override3D.jar", "voice-zh-CN.jar", "voice-en.jar"];
+
+  fs.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  });
+
+  // 自检：CheerpJ 要求网站支持“分段下载”（HTTP Range，返回 206）。不支持的话直接告诉玩家，免得一直白屏
+  async function checkHosting() {
+    try {
+      const r = await fetch(jars[0], { headers: { Range: "bytes=0-15" }, cache: "no-store" });
+      if (r.status === 404) return "找不到 Override3D.jar：请确认它和 index.html 放在同一个文件夹里。";
+      if (r.status !== 206) return "这个网站不支持分段下载（返回了 " + r.status + "，需要 206），游戏没法在这里运行。请换一个托管网站。";
+    } catch (e) { return "连不上游戏文件：" + e; }
+    return null;
+  }
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    status.textContent = "正在检查游戏文件……";
+    const problem = await checkHosting();
+    if (problem) { status.textContent = problem; btn.disabled = false; return; }
+    status.textContent = "正在加载 Java 运行环境……（第一次会慢一些）";
+    try {
+      await cheerpjInit({ version: 17 });
+      cheerpjCreateDisplay(-1, -1, game);
+      cover.style.display = "none";
+      fs.style.display = "block";
+      game.addEventListener("mousedown", () => window.focus());
+      // /app 对应网站根目录；配音按需下载（只用到的语言才会下）
+      const cp = jars.map(f => "/app" + dir + f).join(":");
+      await cheerpjRunMain("o3d.Main", cp);
+    } catch (e) {
+      cover.style.display = "flex";
+      fs.style.display = "none";
+      status.textContent = "加载失败：" + e;
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
